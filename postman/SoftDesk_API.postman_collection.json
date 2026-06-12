@@ -1,0 +1,692 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-softdesk-api-collection",
+    "name": "SoftDesk Support API",
+    "description": "Collection pour valider tous les endpoints de l'API RESTful SoftDesk.\n\n**Ordre recommandé** : exécuter le dossier « 01 - Authentification » en premier, puis les autres dans l'ordre numérique.\n\nVariables automatiquement remplies après login et créations (token, project_id, issue_id, comment_id, bob_user_id).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8001" },
+    { "key": "access_token", "value": "" },
+    { "key": "project_id", "value": "1" },
+    { "key": "issue_id", "value": "1" },
+    { "key": "comment_id", "value": "" },
+    { "key": "bob_user_id", "value": "2" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{access_token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "01 - Authentification",
+      "item": [
+        {
+          "name": "Inscription Alice",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"password123\",\n  \"first_name\": \"Alice\",\n  \"last_name\": \"Martin\",\n  \"age\": 25,\n  \"phone\": \"0600000001\",\n  \"can_be_contacted\": true,\n  \"can_data_be_shared\": false\n}"
+            },
+            "url": "{{base_url}}/signup/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 201 ou déjà inscrit', () => {",
+                  "    pm.expect([201, 400]).to.include(pm.response.code);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscription Bob",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"bob\",\n  \"password\": \"password123\",\n  \"first_name\": \"Bob\",\n  \"last_name\": \"Durand\",\n  \"age\": 30,\n  \"phone\": \"0600000002\",\n  \"can_be_contacted\": false,\n  \"can_data_be_shared\": true\n}"
+            },
+            "url": "{{base_url}}/signup/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 201 ou déjà inscrit', () => {",
+                  "    pm.expect([201, 400]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('bob_user_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Récupérer ID Bob",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"bob\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/login/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const bobToken = pm.response.json().access;",
+                  "pm.sendRequest({",
+                  "    url: pm.collectionVariables.get('base_url') + '/users/me/',",
+                  "    method: 'GET',",
+                  "    header: { Authorization: 'Bearer ' + bobToken }",
+                  "}, (err, res) => {",
+                  "    pm.test('ID Bob récupéré', () => pm.expect(res.code).to.eql(200));",
+                  "    pm.collectionVariables.set('bob_user_id', res.json().id);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Connexion (JWT)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": "{{base_url}}/login/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Token JWT présent', () => {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.access).to.be.a('string');",
+                  "    pm.collectionVariables.set('access_token', json.access);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inscription refusée (âge < 15)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"kid\",\n  \"password\": \"password123\",\n  \"first_name\": \"Kid\",\n  \"last_name\": \"Young\",\n  \"age\": 14\n}"
+            },
+            "url": "{{base_url}}/signup/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 400 (RGPD âge)', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Profil utilisateur (RGPD)",
+      "item": [
+        {
+          "name": "Consulter mon profil",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/users/me/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier mon profil",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"first_name\": \"Alice\",\n  \"last_name\": \"Martin-Updated\",\n  \"phone\": \"0600000099\",\n  \"can_be_contacted\": true\n}"
+            },
+            "url": "{{base_url}}/users/me/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Projets",
+      "item": [
+        {
+          "name": "Lister les projets",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/projects/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Pagination active', () => {",
+                  "    pm.expect(pm.response.json()).to.have.property('results');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un projet",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"App iOS SoftDesk\",\n  \"description\": \"Suivi des bugs mobile\",\n  \"project_type\": \"iOS\"\n}"
+            },
+            "url": "{{base_url}}/projects/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('project_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Détail d'un projet",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/projects/{{project_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mettre à jour un projet (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"App iOS SoftDesk v2\",\n  \"description\": \"Suivi des bugs mobile - mise à jour\",\n  \"project_type\": \"iOS\"\n}"
+            },
+            "url": "{{base_url}}/projects/{{project_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mettre à jour partiellement (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Description patchée\"\n}"
+            },
+            "url": "{{base_url}}/projects/{{project_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Contributeurs",
+      "item": [
+        {
+          "name": "Lister les contributeurs",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/projects/{{project_id}}/users/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ajouter un contributeur",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user\": {{bob_user_id}}\n}"
+            },
+            "url": "{{base_url}}/projects/{{project_id}}/users/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 201', () => pm.response.to.have.status(201));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retirer un contributeur",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/projects/{{project_id}}/users/{{bob_user_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 204', () => pm.response.to.have.status(204));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ré-ajouter Bob (pour la suite)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user\": {{bob_user_id}}\n}"
+            },
+            "url": "{{base_url}}/projects/{{project_id}}/users/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 201', () => pm.response.to.have.status(201));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - Issues",
+      "item": [
+        {
+          "name": "Lister les issues",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/projects/{{project_id}}/issues/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Pagination active', () => {",
+                  "    pm.expect(pm.response.json()).to.have.property('results');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une issue",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Crash au lancement\",\n  \"description\": \"L'app se ferme sur iOS 17\",\n  \"priority\": \"HIGH\",\n  \"tag\": \"BUG\",\n  \"status\": \"To Do\",\n  \"assigned_to\": {{bob_user_id}}\n}"
+            },
+            "url": "{{base_url}}/projects/{{project_id}}/issues/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('issue_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Détail d'une issue",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mettre à jour une issue (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Crash au lancement - corrigé\",\n  \"description\": \"Reproduction confirmée\",\n  \"priority\": \"MEDIUM\",\n  \"tag\": \"BUG\",\n  \"status\": \"In Progress\",\n  \"assigned_to\": {{bob_user_id}}\n}"
+            },
+            "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mettre à jour partiellement (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Finished\"\n}"
+            },
+            "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Commentaires",
+      "item": [
+        {
+          "name": "Lister les commentaires",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/comments/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Pagination active', () => {",
+                  "    pm.expect(pm.response.json()).to.have.property('results');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un commentaire",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Je reproduis le bug sur un iPhone 14.\"\n}"
+            },
+            "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/comments/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.test('UUID généré', () => {",
+                  "    pm.expect(pm.response.json().id).to.match(/^[0-9a-f-]{36}$/i);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('comment_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Détail d'un commentaire",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/comments/{{comment_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mettre à jour un commentaire (PUT)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Bug reproduit et documenté avec captures.\"\n}"
+            },
+            "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/comments/{{comment_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mettre à jour partiellement (PATCH)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Commentaire patché.\"\n}"
+            },
+            "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/comments/{{comment_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 200', () => pm.response.to.have.status(200));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer un commentaire",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/comments/{{comment_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 204', () => pm.response.to.have.status(204));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Suppressions (fin de parcours)",
+      "item": [
+        {
+          "name": "Supprimer une issue",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/projects/{{project_id}}/issues/{{issue_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 204', () => pm.response.to.have.status(204));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Supprimer un projet",
+          "request": {
+            "method": "DELETE",
+            "url": "{{base_url}}/projects/{{project_id}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 204', () => pm.response.to.have.status(204));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accès sans token (401)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": "{{base_url}}/projects/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Statut 401', () => pm.response.to.have.status(401));"],
+                "type": "text/javascript"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
